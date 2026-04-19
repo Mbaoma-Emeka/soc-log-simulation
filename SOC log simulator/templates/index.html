@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>SOC Dashboard</title>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #0d1117;
+            color: white;
+        }
+
+        .sidebar {
+            width: 200px;
+            height: 100vh;
+            background: #111827;
+            position: fixed;
+            padding: 20px;
+        }
+
+        .sidebar h2 {
+            color: #00ffcc;
+        }
+
+        .sidebar p {
+            color: #9ca3af;
+            cursor: pointer;
+        }
+
+        .main {
+            margin-left: 220px;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #00ffcc;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #1f2937;
+        }
+
+        th {
+            background: #1f2937;
+        }
+
+        .NORMAL { background: transparent; }
+        .WARNING { background: #78350f; }
+        .ALERT { background: #7f1d1d; }
+        .CRITICAL { background: #ff0000; }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+
+        .badge.NORMAL { background: gray; }
+        .badge.WARNING { background: orange; }
+        .badge.ALERT { background: red; }
+        .badge.CRITICAL { background: darkred; }
+    </style>
+</head>
+
+<body>
+
+<div class="sidebar">
+    <h2>SOC Panel</h2>
+    <p>Dashboard</p>
+    <p>Logs</p>
+    <p>Alerts</p>
+</div>
+
+<div class="main">
+    <h1>🚀 Real-Time Security Logs</h1>
+
+    <!-- 🔍 Filters -->
+    <div style="margin-bottom: 15px;">
+        <input type="text" id="searchInput" placeholder="Search by IP or User..." style="padding:8px; width:250px;">
+        <select id="filterType" style="padding:8px;">
+            <option value="ALL">All Logs</option>
+            <option value="ALERT">Alerts Only</option>
+            <option value="CRITICAL">Critical Only</option>
+        </select>
+    </div>
+
+    <!-- 📊 Chart -->
+    <canvas id="logChart" height="100"></canvas>
+
+    <!-- 📋 Table -->
+    <table>
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>User</th>
+                <th>IP</th>
+                <th>Location</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="logTable"></tbody>
+    </table>
+</div>
+
+<!-- ✅ JS at the bottom -->
+<script>
+let chart;
+
+function createChart(success, failed, critical) {
+    const ctx = document.getElementById('logChart').getContext('2d');
+
+    if (chart) chart.destroy();
+
+    chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Success', 'Failed', 'Critical'],
+            datasets: [{
+                label: 'Log Events',
+                data: [success, failed, critical]
+            }]
+        }
+    });
+}
+
+async function fetchLogs() {
+    const res = await fetch("/logs");
+    let data = await res.json();
+
+    const searchValue = document.getElementById("searchInput").value.toLowerCase();
+    const filterType = document.getElementById("filterType").value;
+
+    const table = document.getElementById("logTable");
+    table.innerHTML = "";
+
+    let success = 0;
+    let failed = 0;
+    let critical = 0;
+
+    data = data.filter(log => {
+        const matchesSearch =
+            log.ip.toLowerCase().includes(searchValue) ||
+            log.user.toLowerCase().includes(searchValue);
+
+        const matchesFilter =
+            filterType === "ALL" || log.alert === filterType;
+
+        return matchesSearch && matchesFilter;
+    });
+
+    data.slice().reverse().forEach(log => {
+
+        if (log.event.includes("SUCCESS")) success++;
+        if (log.event.includes("FAILED")) failed++;
+        if (log.alert === "CRITICAL") critical++;
+
+        const row = document.createElement("tr");
+        row.className = log.alert;
+
+        row.innerHTML = `
+            <td>${log.time}</td>
+            <td>${log.event}</td>
+            <td>${log.user}</td>
+            <td>${log.ip}</td>
+            <td>${log.location}</td>
+            <td><span class="badge ${log.alert}">${log.alert}</span></td>
+        `;
+
+        table.appendChild(row);
+    });
+
+    createChart(success, failed, critical);
+}
+
+setInterval(fetchLogs, 2000);
+fetchLogs();
+</script>
+
+</body>
+</html>
